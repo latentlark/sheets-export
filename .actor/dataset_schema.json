@@ -1,0 +1,50 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": true
+  },
+  "views": {
+    "overview": {
+      "title": "Rows read from the sheet",
+      "transformation": {},
+      "display": {
+        "component": "table"
+      }
+    },
+    "selectedColumns": {
+      "title": "Selected columns (demo sheet: company, title, location, url)",
+      "description": "Used by the public task that reads only company, title, location and url from the demo sheet, deduplicated by url.",
+      "transformation": {
+        "fields": [
+          "company",
+          "title",
+          "location",
+          "url"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "company": {
+            "label": "Company",
+            "format": "text"
+          },
+          "title": {
+            "label": "Job title",
+            "format": "text"
+          },
+          "location": {
+            "label": "Location",
+            "format": "text"
+          },
+          "url": {
+            "label": "URL",
+            "format": "link"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "actorSpecification": 1,
+  "name": "sheets-export",
+  "title": "Google Sheets Export & Import (No OAuth)",
+  "description": "Send any Apify dataset or JSON to Google Sheets, or read a sheet into a dataset. No Google login or expiring OAuth tokens: just share your sheet with our service account. Append, replace, dedupe, pick columns, flatten nested JSON.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  },
+  "output": "./output_schema.json",
+  "dockerfile": "../Dockerfile",
+  "readme": "../README.md",
+  "defaultMemoryMbytes": 256
+}

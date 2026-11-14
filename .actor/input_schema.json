@@ -1,0 +1,132 @@
+{
+  "title": "Google Sheets Export & Import",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "spreadsheet": {
+      "title": "Google Sheet URL",
+      "type": "string",
+      "editor": "textfield",
+      "description": "URL (or ID) of your Google Sheet. Share the sheet with sheets-export@latentlark.iam.gserviceaccount.com as Editor first (Share button in Google Sheets). A #gid=... in the URL selects that tab. The prefilled URL is a read-only demo sheet with sample jobs: click Start to try a read, then replace it with your own sheet.",
+      "prefill": "https://docs.google.com/spreadsheets/d/1x1XuD8S3BtAn7idKN8bLQ8UhNM-ucCQWqxD3l_CQ17k/edit#gid=1874420385",
+      "default": "https://docs.google.com/spreadsheets/d/1x1XuD8S3BtAn7idKN8bLQ8UhNM-ucCQWqxD3l_CQ17k/edit#gid=1874420385",
+      "pattern": "^\\s*(https?://docs\\.google\\.com/spreadsheets/(u/\\d+/)?d/[a-zA-Z0-9_-]{20,}.*|[a-zA-Z0-9_-]{20,})\\s*$"
+    },
+    "mode": {
+      "title": "Mode",
+      "type": "string",
+      "editor": "select",
+      "description": "read: import the tab into this run's dataset (default, works with the demo sheet). append: add rows below existing data (header is created or extended). replace: clear the tab and write fresh.",
+      "enum": [
+        "append",
+        "replace",
+        "read"
+      ],
+      "enumTitles": [
+        "Append rows",
+        "Replace tab content",
+        "Read sheet into dataset"
+      ],
+      "default": "read",
+      "prefill": "read"
+    },
+    "datasetId": {
+      "title": "Dataset to export",
+      "type": "string",
+      "editor": "textfield",
+      "resourceType": "dataset",
+      "resourcePermissions": [
+        "READ"
+      ],
+      "description": "Apify dataset ID or name. In an integration (run after another Actor) use {{resource.defaultDatasetId}}."
+    },
+    "jsonData": {
+      "title": "Or: JSON data",
+      "type": "array",
+      "editor": "json",
+      "description": "Rows to write directly, as a JSON array of objects. Used instead of the dataset when set."
+    },
+    "sheetName": {
+      "title": "Tab name",
+      "type": "string",
+      "editor": "textfield",
+      "description": "Tab (worksheet) to use. Created automatically in append/replace mode if it doesn't exist. Empty = tab from the URL's #gid, else the first tab."
+    },
+    "columns": {
+      "title": "Columns (select and order)",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Only these columns, in this order. Use flattened names for nested fields, e.g. company.name. Empty = all columns."
+    },
+    "excludeColumns": {
+      "title": "Exclude columns",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Columns to leave out, e.g. description."
+    },
+    "dedupeBy": {
+      "title": "Skip duplicates by column(s)",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Rows whose value(s) in these columns already exist in the sheet (or earlier in this run) are skipped, e.g. url or id. Ideal for scheduled runs."
+    },
+    "flatten": {
+      "title": "Flatten nested objects",
+      "type": "boolean",
+      "description": "{\"company\": {\"name\": \"X\"}} becomes a column company.name.",
+      "default": true
+    },
+    "arrayMode": {
+      "title": "Arrays",
+      "type": "string",
+      "editor": "select",
+      "description": "How to put arrays into cells.",
+      "enum": [
+        "join",
+        "json",
+        "expand"
+      ],
+      "enumTitles": [
+        "Join simple values with commas",
+        "JSON text",
+        "One column per element (tags.0, tags.1)"
+      ],
+      "default": "join"
+    },
+    "flattenSeparator": {
+      "title": "Nested column separator",
+      "type": "string",
+      "editor": "textfield",
+      "default": ".",
+      "description": "Character(s) joining nested keys in column names, e.g. \".\" gives company.name."
+    },
+    "headerRow": {
+      "title": "First row is the header",
+      "type": "boolean",
+      "default": true,
+      "description": "Read mode: use the first row as field names. Off: fields are named column1, column2, ..."
+    },
+    "parseValues": {
+      "title": "Let Sheets parse values",
+      "type": "boolean",
+      "description": "Off (default, safe): values are stored exactly as text/numbers; formulas are not executed. On: Sheets parses dates, currencies and =formulas as if typed.",
+      "default": false
+    },
+    "maxRows": {
+      "title": "Max rows",
+      "type": "integer",
+      "minimum": 0,
+      "description": "Stop after this many rows (0 = no limit)."
+    },
+    "serviceAccountJson": {
+      "title": "Your own service account key (optional)",
+      "type": "string",
+      "editor": "textarea",
+      "isSecret": true,
+      "description": "Optional. Paste a Google service account JSON key to write as your own service account instead of ours (useful for org policies or high volume). Stored encrypted."
+    }
+  },
+  "required": [
+    "spreadsheet"
+  ]
+}

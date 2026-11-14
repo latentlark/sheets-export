@@ -1,0 +1,19 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Google Sheets export result",
+  "description": "Summary of the export (sheet URL, rows written, duplicates skipped) and, in read mode, the rows read.",
+  "properties": {
+    "summary": {
+      "type": "string",
+      "title": "Export summary",
+      "description": "Spreadsheet URL, tab, rows written/read, duplicates skipped, columns.",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/OUTPUT"
+    },
+    "rows": {
+      "type": "string",
+      "title": "Rows read (read mode)",
+      "description": "Rows imported from the sheet in read mode.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    }
+  }
+}
