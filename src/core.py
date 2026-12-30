@@ -58,7 +58,12 @@ async def open_tab(sh: SheetsClient, o: Options, create: bool, ncols: int) -> tu
             tab = await sh.add_sheet(o.spreadsheet_id, o.sheet_name, ncols)
     elif o.gid is not None:
         tab = next((t for t in tabs if t.get('sheetId') == o.gid), None)
+        if tab is None:
+            raise SheetsError(f'Tab ID (gid={o.gid}) not found. Use an existing tab URL or specify sheetName. '
+                              'Available tabs: ' + ', '.join(t['title'] for t in tabs))
     if tab is None:
+        if not tabs:
+            raise SheetsError('This spreadsheet has no accessible tabs.')
         tab = tabs[0]
     return meta, tab
 
@@ -105,6 +110,10 @@ async def export(sh: SheetsClient, o: Options, raw_items: list[Any], log: Log, c
     limit = len(items)
     if o.max_rows:
         limit = min(limit, o.max_rows)
+    if o.mode == 'replace' and (limit <= 0 or (allowed_rows is not None and allowed_rows < limit)):
+        raise SheetsError('Replace cancelled: no rows or insufficient run budget for the complete replacement. '
+                          'Existing data was preserved. Raise Max cost per run or explicitly set maxRows '
+                          'to the intended replacement size.')
     if allowed_rows is not None and allowed_rows < limit:
         log(f'Your maximum cost per run allows {allowed_rows} rows; the remaining {limit - allowed_rows} are skipped. '
             'Raise "Max cost per run" to export everything.')
