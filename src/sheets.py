@@ -24,12 +24,15 @@ class SheetsError(Exception):
 
     kind: 'user' (bad input / sheet not shared - the run ends SUCCEEDED with an error row),
     'key' (service account key problem - a user error only if the user supplied their own key),
-    'system' (network / Google outage - the run FAILS so it can be retried).
+    'system' (network / Google outage - the run FAILS so it can be retried),
+    'uncertain_write' (possibly committed mutation; do not retry automatically),
+    'partial_write' (some batches confirmed; do not retry the whole export).
     """
 
     def __init__(self, message: str, kind: str = 'user') -> None:
         super().__init__(message)
         self.kind = kind
+        self.progress: dict[str, Any] = {}
 
 
 def parse_service_account(raw: str | dict[str, Any] | None) -> dict[str, Any]:
@@ -112,7 +115,7 @@ class SheetsClient:
         return self._token
 
     # ---------- core request with retry/backoff ----------
-    async def request(self, method: str, url: str, *, spreadsheet_id: str = '', **kw: Any) -> dict[str, Any]:
+    async def request(self, method: str, url: str, *, spreadsheet_id: str = '', non_idempotent: bool = False, **kw: Any) -> dict[str, Any]:
         refreshed = False
         attempt = 0
         while True:
@@ -121,12 +124,26 @@ class SheetsClient:
             try:
                 r = await self.c.request(method, url, headers={'Authorization': f'Bearer {token}'}, **kw)
             except httpx.TransportError as e:
+                if non_idempotent:
+                    raise SheetsError('Google Sheets may have committed the write before the connection failed. '
+                                      'Inspect the destination before retrying; automatic retry was stopped.',
+                                      kind='uncertain_write') from e
                 if attempt >= self.max_retries:
                     raise SheetsError(f'Network error talking to Google Sheets: {type(e).__name__}', kind='system') from e
                 await self._backoff(attempt, None); attempt += 1
                 continue
             if r.status_code == 200:
-                return r.json() if r.content else {}
+                try:
+                    return r.json() if r.content else {}
+                except ValueError as e:
+                    if non_idempotent:
+                        raise SheetsError('Google Sheets returned an unreadable success response. '
+                                          'Inspect the destination before retrying.', kind='uncertain_write') from e
+                    raise
+            if non_idempotent and (r.status_code >= 500 or r.status_code == 408):
+                raise SheetsError(f'Google Sheets returned HTTP {r.status_code}; the write may already have committed. '
+                                  'Inspect the destination before retrying; automatic retry was stopped.',
+                                  kind='uncertain_write')
             body = {}
             try:
                 body = r.json().get('error') or {}
@@ -169,7 +186,7 @@ class SheetsClient:
                                   params={'fields': 'spreadsheetId,spreadsheetUrl,properties.title,sheets.properties'})
 
     async def add_sheet(self, sid: str, title: str, cols: int) -> dict[str, Any]:
-        d = await self.request('POST', f'{API}/{sid}:batchUpdate', spreadsheet_id=sid, json={'requests': [
+        d = await self.request('POST', f'{API}/{sid}:batchUpdate', spreadsheet_id=sid, non_idempotent=True, json={'requests': [
             {'addSheet': {'properties': {'title': title, 'gridProperties': {'rowCount': 1000, 'columnCount': max(26, cols)}}}}]})
         return d['replies'][0]['addSheet']['properties']
 
@@ -197,5 +214,5 @@ class SheetsClient:
 
     async def append(self, sid: str, rng: str, rows: list[list[Any]], value_input: str = 'RAW') -> dict[str, Any]:
         return await self.request('POST', f'{API}/{sid}/values/{quote(rng, safe="")}:append', spreadsheet_id=sid,
-                                  params={'valueInputOption': value_input, 'insertDataOption': 'INSERT_ROWS'},
+                                  non_idempotent=True, params={'valueInputOption': value_input, 'insertDataOption': 'INSERT_ROWS'},
                                   json={'values': rows, 'majorDimension': 'ROWS'})
