@@ -49,12 +49,12 @@ The popular free [Google Sheets Import & Export](https://apify.com/lukaskrivka/g
 
 - **Export a dataset to Google Sheets.** Use any dataset ID, the dataset of the run that just finished (as an integration), or JSON you paste in.
 - **Append**: add rows below the existing data. The header row is created automatically, and new fields become new columns at the right. Your column order is kept.
-- **Replace**: clear the tab and write a fresh snapshot.
+- **Replace**: clear the tab and write a fresh snapshot. Replacement is refused if the run budget cannot cover the required rows; an explicit unknown tab ID is rejected. Replacement is not atomic; keep a backup of important data.
 - **Read**: import a tab into a dataset, with one item per row and the header row as keys.
 - **Skip duplicates** by one or more columns (e.g. `url`), checked against rows already in the sheet. This is ideal for daily scheduled scrapes.
 - **Pick and order columns**, or exclude some (e.g. long `description` fields).
 - **Flatten nested JSON**: `{"company": {"name": "X"}}` becomes the column `company.name`. Arrays can be joined into one cell, kept as JSON text, or split into one column per element.
-- **Large datasets**: rows are written in batches of 2,000. Google rate limits (429) and server errors are retried automatically with backoff.
+- **Large datasets**: rows are written in batches of 2,000. Google rate limits (429) and retryable read errors use backoff. If an append response is ambiguous after a connection loss or server error, the Actor stops instead of replaying the batch.
 - **Safe by default**: values are written as raw values, so text like `=IMPORTXML(...)` from scraped pages is never executed as a formula. Turn on *Let Sheets parse values* if you want formulas or dates parsed.
 - **Clear errors.** For example, *"Share the sheet with sheets-export@latentlark.iam.gserviceaccount.com as Editor"* tells you exactly what to fix.
 
@@ -115,6 +115,8 @@ curl -X POST "https://api.apify.com/v2/acts/latentlark~sheets-export/runs?token=
 ## Output
 
 The run's key-value store record **OUTPUT** contains the spreadsheet URL, the tab name, `rowsWritten`, `rowsSkippedDuplicates`, the columns, and any columns that were added. In read mode, the rows are stored in the run's dataset.
+
+For interrupted exports, OUTPUT contains a status of `partial_write` or `uncertain_write`. When available, `rowsWritten` counts confirmed writes, `rowsPossiblyWritten` counts the unconfirmed batch, and `rowsNotAttempted` counts subsequent rows. These runs may end green to prevent whole-run automatic replay. Check the OUTPUT status and destination before retrying; do not treat a green run as proof of a complete export.
 
 ## Pricing
 
