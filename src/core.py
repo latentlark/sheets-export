@@ -132,10 +132,39 @@ async def export(sh: SheetsClient, o: Options, raw_items: list[Any], log: Log, c
             log(f'Added new column(s) to the header: {added}')
 
     rows = build_rows(items, header)
+    confirmed_charged = 0
     for batch in chunk_rows(rows, o.batch_rows):
-        await sh.append(sid, f'{t}!A1', batch, o.value_input)
+        try:
+            reply = await sh.append(sid, f'{t}!A1', batch, o.value_input)
+            if not isinstance(reply, dict) or not isinstance(reply.get('updates'), dict) or reply['updates'].get('updatedRows') != len(batch):
+                raise SheetsError('Google Sheets did not confirm the expected number of rows. '
+                                  'Inspect the destination before retrying.', kind='uncertain_write')
+        except SheetsError as e:
+            uncertain = len(batch) if e.kind == 'uncertain_write' else 0
+            if res.rows_written or uncertain or o.mode == 'replace':
+                kind = 'uncertain_write' if uncertain else 'partial_write'
+                stopped = SheetsError(f'Export stopped after {res.rows_written} confirmed rows. {e} '
+                                      'Do not rerun the entire export blindly.', kind=kind)
+                stopped.progress = {'rowsWritten': res.rows_written, 'rowsPossiblyWritten': uncertain,
+                                    'rowsNotConfirmed': len(rows) - res.rows_written,
+                                    'rowsNotAttempted': len(rows) - res.rows_written - len(batch),
+                                    'rowsChargeConfirmed': confirmed_charged, 'sheetName': title,
+                                    'spreadsheetUrl': res.spreadsheet_url, 'mode': o.mode}
+                raise stopped from e
+            raise
         res.rows_written += len(batch)
-        await charge(len(batch))
+        try:
+            await charge(len(batch))
+        except Exception as e:
+            stopped = SheetsError(f'Export stopped after {res.rows_written} confirmed rows because billing confirmation failed. '
+                                  'Inspect the destination before retrying; the last charge may have succeeded.', kind='partial_write')
+            stopped.progress = {'rowsWritten': res.rows_written, 'rowsPossiblyWritten': 0,
+                                'rowsNotConfirmed': len(rows) - res.rows_written,
+                                'rowsNotAttempted': len(rows) - res.rows_written,
+                                'rowsChargeConfirmed': confirmed_charged, 'rowsChargeUnconfirmed': len(batch),
+                                'sheetName': title, 'spreadsheetUrl': res.spreadsheet_url, 'mode': o.mode}
+            raise stopped from e
+        confirmed_charged += len(batch)
         log(f'Wrote {res.rows_written}/{len(rows)} rows to "{title}"')
     return res
 

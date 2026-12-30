@@ -138,6 +138,14 @@ async def main() -> None:
                 await Actor.set_status_message(msg, is_terminal=True)
         except SheetsError as e:
             msg = str(e)
+            if e.kind in ('partial_write', 'uncertain_write'):
+                # Explicit terminal warning avoids a FAILED run's automatic replay of non-idempotent writes.
+                outcome = {'status': e.kind, 'error': msg, 'errorType': e.kind, **e.progress}
+                await Actor.set_value('OUTPUT', outcome)
+                await Actor.push_data(outcome)
+                Actor.log.error(msg)
+                await Actor.set_status_message(f'Export interrupted: inspect destination before retrying. {msg}'[:900], is_terminal=True)
+                return
             await Actor.set_value('OUTPUT', {'error': msg, 'errorType': e.kind})
             if e.kind == 'system' or (e.kind == 'key' and not own_key):
                 # Our side (network, Google outage, our key): fail so it is visible and can be retried.
